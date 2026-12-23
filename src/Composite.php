@@ -217,8 +217,11 @@ final readonly class Composite
         } catch (JsonException) {
             return null;
         }
-        $raw = is_array($data) ? $data['components'] ?? null : null;
-        if (!is_array($raw) || !is_array($data)) {
+        if (!is_array($data)) {
+            return null;
+        }
+        $raw = $data['components'] ?? null;
+        if (!is_array($raw)) {
             return null;
         }
         try {

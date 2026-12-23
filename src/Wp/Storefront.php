@@ -121,7 +121,8 @@ final class Storefront
                 if ($choice === null) {
                     continue;
                 }
-                $out = ($stock[$option] ?? 0) !== null && ($stock[$option] ?? 0) < $component->min;
+                $units = array_key_exists($option, $stock) ? $stock[$option] : 0;
+                $out = $units !== null && $units < $component->min;
                 printf(
                     '<option value="%d"%s%s>%s</option>',
                     $option,
