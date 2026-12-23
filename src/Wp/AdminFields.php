@@ -38,6 +38,9 @@ final class AdminFields
             return;
         }
         $composite = Composites::get($product_object);
+        // WooCommerce prints a field's help beside a half-width textarea, where a long one runs into the box edge:
+        // put it on its own line under the field.
+        echo '<style>.wcc-settings .form-field .description{display:block;clear:both;padding:.4em 0 0;margin:0}</style>';
         echo '<div class="options_group wcc-settings">';
         woocommerce_wp_textarea_input([
             'id' => self::SLOTS,
