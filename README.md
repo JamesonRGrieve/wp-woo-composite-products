@@ -55,7 +55,7 @@ WooCommerce is still to do.
 
 ```
 composer install   # also wires the pre-commit hook
-composer check     # lint, format, PHPStan max, unit tests, audit, validate
+bash tools/ci.sh <result dir>   # the whole gate, in podman: format, types, tests, coverage, ratchets, audit
 ```
 
 ## License
