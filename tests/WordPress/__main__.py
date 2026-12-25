@@ -44,6 +44,11 @@ echo wp_json_encode(['steel' => $steel, 'wood' => $wood, 'wheel' => $wheel, 'bel
 BUILT = [("Bike", 2, 38000), ("Steel frame", 2, 0), ("Wheel", 4, 0)]
 
 
+def notices(page: str) -> list[str]:
+    """Find what a page tells the visitor."""
+    return re.findall(r"woocommerce-(?:error|notice).{0,300}|notice-banner.{0,300}", page, re.DOTALL) or [page[-600:]]
+
+
 def build(shop: Shop, who: Visitor, quantity: int, **choices: str) -> str:
     """Send the product page's form."""
     bike = str(shop.id["bike"])
@@ -68,7 +73,9 @@ def choose(shop: Shop) -> None:
     )
     who = shop.visitor()
     answer = build(shop, who, 1, frame=steel)
-    shop.check("a slot can't be left out", passed="Choose a Wheels" in answer and who.lines() == [], found=who.lines())
+    shop.check(
+        "a slot can't be left out", passed="Choose a Wheels" in answer and who.lines() == [], found=notices(answer)
+    )
     build(shop, who, 1, frame=str(shop.id["bell"]), wheels=wheel)
     shop.check("nor filled with something else", passed=who.lines() == [], found=who.lines())
     build(shop, who, 1, frame=steel, wheels=wheel, bell=str(shop.id["bell"]))
@@ -118,7 +125,7 @@ def short(shop: Shop) -> None:
     who = shop.visitor()
     answer = build(shop, who, 9, frame=steel, wheels=wheel)
     told = "enough Wheel for Wheels" in answer
-    shop.check("nine can't be made of sixteen wheels", passed=told and who.lines() == [], found=who.lines())
+    shop.check("nine can't be made of sixteen wheels", passed=told and who.lines() == [], found=notices(answer))
     build(shop, who, 8, frame=steel, wheels=wheel)
     who.change(0, 9)
     status, answer = who.pay()
