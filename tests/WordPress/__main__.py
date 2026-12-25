@@ -51,9 +51,8 @@ def notices(page: str) -> list[str]:
 
 def build(shop: Shop, who: Visitor, quantity: int, **choices: str) -> str:
     """Send the product page's form."""
-    bike = str(shop.id["bike"])
-    fields = {"add-to-cart": bike, "quantity": str(quantity)}
-    return who.post(f"/?p={bike}", fields | {f"wcc[{slot}]": choice for slot, choice in choices.items()})
+    fields = {f"wcc[{slot}]": choice for slot, choice in choices.items()}
+    return who.buy(shop.id["bike"], {"quantity": str(quantity)} | fields)
 
 
 def key(who: Visitor, name: str) -> str:
