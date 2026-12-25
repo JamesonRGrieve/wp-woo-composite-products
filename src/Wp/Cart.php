@@ -83,8 +83,8 @@ final class Cart
             return;
         }
         $line = $cart->get_cart_item($key);
-        $product = $line['data'] ?? null;
-        $composite = $product instanceof WC_Product ? Composites::get($product) : null;
+        $product = self::product($line);
+        $composite = $product === null ? null : Composites::get($product);
         if ($composite === null) {
             return;
         }
@@ -115,10 +115,10 @@ final class Cart
             return;
         }
         self::settle($cart);
-        self::$priced ??= new WeakMap();
+        self::$priced ??= self::none();
         foreach ($cart->get_cart() as $line) {
-            $product = is_array($line) ? ($line['data'] ?? null) : null;
-            if (!is_array($line) || !$product instanceof WC_Product) {
+            $product = self::product($line);
+            if (!is_array($line) || $product === null) {
                 continue;
             }
             if (isset($line[MetaKeys::CART_PARENT])) {
@@ -149,15 +149,15 @@ final class Cart
         $lines = $cart->cart_contents;
         $seen = [];
         foreach ($lines as $key => $line) {
-            $parent = is_array($line) ? ($line[MetaKeys::CART_PARENT] ?? null) : null;
-            if (!is_array($line) || $parent === null) {
+            if (!is_array($line) || !isset($line[MetaKeys::CART_PARENT])) {
                 continue;
             }
-            $composite = is_string($parent) && is_array($lines[$parent] ?? null) ? $lines[$parent] : [];
-            $slot = $line[MetaKeys::CART_SLOT] ?? null;
-            $choice = is_string($slot) ? (self::choices($composite)[$slot] ?? null) : null;
+            $parent = self::text($line, MetaKeys::CART_PARENT);
+            $slot = self::text($line, MetaKeys::CART_SLOT);
+            $composite = $parent === null ? [] : $cart->get_cart_item($parent);
+            $choice = $slot === null ? null : (self::choices($composite)[$slot] ?? null);
             $sets = self::int($composite['quantity'] ?? 0);
-            if (!is_string($parent) || !is_string($slot) || $choice === null || $choice->productId !== self::productId($line) || $sets === 0 || isset($seen[$parent][$slot])) {
+            if ($parent === null || $slot === null || $choice === null || $choice->productId !== self::productId($line) || $sets === 0 || isset($seen[$parent][$slot])) {
                 unset($cart->cart_contents[$key]);
                 continue;
             }
@@ -176,16 +176,16 @@ final class Cart
         $lines = self::cart()?->get_cart() ?? [];
         $parts = [];
         foreach ($lines as $line) {
-            $parent = is_array($line) ? ($line[MetaKeys::CART_PARENT] ?? null) : null;
-            $slot = is_array($line) ? ($line[MetaKeys::CART_SLOT] ?? null) : null;
-            if (is_string($parent) && is_string($slot)) {
+            $parent = self::text($line, MetaKeys::CART_PARENT);
+            $slot = self::text($line, MetaKeys::CART_SLOT);
+            if ($parent !== null && $slot !== null) {
                 $parts[$parent][$slot] = true;
             }
         }
         foreach ($lines as $key => $line) {
-            $product = is_array($line) ? ($line['data'] ?? null) : null;
-            $composite = $product instanceof WC_Product ? Composites::get($product) : null;
-            if (!is_array($line) || !$product instanceof WC_Product || $composite === null || isset($line[MetaKeys::CART_PARENT])) {
+            $product = self::product($line);
+            $composite = $product === null ? null : Composites::get($product);
+            if (!is_array($line) || $product === null || $composite === null || isset($line[MetaKeys::CART_PARENT])) {
                 continue;
             }
             if ($composite->problems(self::selection($line)) !== [] || array_diff_key(self::choices($line), $parts[$key] ?? []) !== []) {
@@ -275,8 +275,8 @@ final class Cart
         $selection = self::selection($line);
         foreach (self::children($line) as $childKey) {
             $child = $cart->get_cart_item($childKey);
-            $slot = $child[MetaKeys::CART_SLOT] ?? null;
-            if (is_string($slot) && isset($selection[$slot])) {
+            $slot = self::text($child, MetaKeys::CART_SLOT);
+            if ($slot !== null && isset($selection[$slot])) {
                 $cart->set_quantity($childKey, $selection[$slot]->quantity * (int) $quantity, false);
             }
         }
@@ -303,9 +303,8 @@ final class Cart
         if (self::$removing || !is_string($key) || !$cart instanceof WC_Cart) {
             return;
         }
-        $line = $cart->removed_cart_contents[$key] ?? null;
-        $parent = is_array($line) ? ($line[MetaKeys::CART_PARENT] ?? null) : null;
-        if (is_string($parent) && isset($cart->cart_contents[$parent])) {
+        $parent = self::text($cart->removed_cart_contents[$key] ?? null, MetaKeys::CART_PARENT);
+        if ($parent !== null && isset($cart->cart_contents[$parent])) {
             $cart->remove_cart_item($parent);
         }
     }
@@ -329,8 +328,8 @@ final class Cart
             return;
         }
         foreach ($cart->cart_contents as $key => $line) {
-            $parent = is_array($line) ? ($line[MetaKeys::CART_PARENT] ?? null) : null;
-            if (is_string($parent) && !isset($cart->cart_contents[$parent])) {
+            $parent = self::text($line, MetaKeys::CART_PARENT);
+            if ($parent !== null && !isset($cart->cart_contents[$parent])) {
                 unset($cart->cart_contents[$key]);
             }
         }
@@ -364,14 +363,14 @@ final class Cart
     public static function describe(mixed $data, mixed $line): mixed
     {
         $cart = self::cart();
-        $parent = is_array($line) ? ($line[MetaKeys::CART_PARENT] ?? null) : null;
-        $slot = is_array($line) ? ($line[MetaKeys::CART_SLOT] ?? null) : null;
-        if (!is_array($data) || !is_string($parent) || $cart === null) {
+        $parent = self::text($line, MetaKeys::CART_PARENT);
+        $slot = self::text($line, MetaKeys::CART_SLOT);
+        if (!is_array($data) || $parent === null || $cart === null) {
             return $data;
         }
-        $product = $cart->get_cart_item($parent)['data'] ?? null;
-        $composite = $product instanceof WC_Product ? Composites::get($product) : null;
-        if ($product instanceof WC_Product && $composite !== null) {
+        $product = self::product($cart->get_cart_item($parent));
+        $composite = $product === null ? null : Composites::get($product);
+        if ($product !== null && $composite !== null) {
             foreach ($composite->components as $component) {
                 if ($component->key === $slot) {
                     $data[] = ['key' => __('Part of', self::DOMAIN), 'value' => $product->get_name() . ' — ' . $component->title];
@@ -380,6 +379,31 @@ final class Cart
         }
 
         return $data;
+    }
+
+    /** @return WeakMap<WC_Product, string> */
+    private static function none(): WeakMap
+    {
+        /** @var WeakMap<WC_Product, string> $none */
+        $none = new WeakMap();
+
+        return $none;
+    }
+
+    /** A cart line's product. */
+    public static function product(mixed $line): ?WC_Product
+    {
+        $product = is_array($line) ? ($line['data'] ?? null) : null;
+
+        return $product instanceof WC_Product ? $product : null;
+    }
+
+    /** What a cart line says under a key, when that is text. */
+    private static function text(mixed $line, string $key): ?string
+    {
+        $text = is_array($line) ? ($line[$key] ?? null) : null;
+
+        return is_string($text) ? $text : null;
     }
 
     public static function cart(): ?WC_Cart
@@ -432,8 +456,8 @@ final class Cart
      */
     private static function choices(array $line): array
     {
-        $product = $line['data'] ?? null;
-        $composite = $product instanceof WC_Product ? Composites::get($product) : null;
+        $product = self::product($line);
+        $composite = $product === null ? null : Composites::get($product);
 
         return $composite === null ? [] : self::valid($composite, self::selection($line));
     }

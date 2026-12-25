@@ -7,7 +7,6 @@ declare(strict_types=1);
 namespace WooCompositeProducts\Wp;
 
 use WC_Order_Item_Product;
-use WC_Product;
 use WooCompositeProducts\Composite;
 use WooCompositeProducts\MetaKeys;
 
@@ -35,9 +34,9 @@ final class Orders
         if (is_string($parent)) {
             $item->add_meta_data(MetaKeys::ORDER_GROUP, $parent, true);
             $cart = Cart::cart();
-            $product = $cart === null ? null : ($cart->get_cart_item($parent)['data'] ?? null);
-            $composite = $product instanceof WC_Product ? Composites::get($product) : null;
-            if ($product instanceof WC_Product) {
+            $product = $cart === null ? null : Cart::product($cart->get_cart_item($parent));
+            $composite = $product === null ? null : Composites::get($product);
+            if ($product !== null) {
                 $item->add_meta_data(MetaKeys::ORDER_PART_OF, $product->get_name(), true);
             }
             foreach ($composite === null ? [] : $composite->components as $component) {
@@ -48,8 +47,8 @@ final class Orders
 
             return;
         }
-        $product = $line['data'] ?? null;
-        $composite = $product instanceof WC_Product ? Composites::get($product) : null;
+        $product = Cart::product($line);
+        $composite = $product === null ? null : Composites::get($product);
         if ($composite === null) {
             return;
         }
