@@ -30,7 +30,7 @@ final class Cart
     /** Whether a composite is being removed, and its components with it. */
     private static bool $removing = false;
 
-    /** @var WeakMap<WC_Product, true>|null composite lines this class priced */
+    /** @var WeakMap<WC_Product, string>|null composite lines this class priced, with the composite's own price */
     private static ?WeakMap $priced = null;
 
     public static function register(): void
@@ -126,9 +126,15 @@ final class Cart
                 continue;
             }
             $composite = Composites::get($product);
-            $price = $composite === null ? null : Storefront::total($composite, $product, self::selection($line));
+            if ($composite === null) {
+                continue;
+            }
+            // WooCommerce counts a cart several times: each time from the composite's own price, not from the last result.
+            $own = self::$priced[$product] ?? (string) $product->get_price('edit');
+            $product->set_price($own);
+            $price = Storefront::total($composite, $product, self::selection($line));
             if ($price !== null) {
-                self::$priced[$product] = true;
+                self::$priced[$product] = $own;
                 $product->set_price((string) $price);
             }
         }

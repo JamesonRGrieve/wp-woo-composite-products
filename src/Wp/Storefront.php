@@ -32,7 +32,7 @@ final class Storefront
         add_filter('woocommerce_product_is_in_stock', self::inStock(...), 20, 2);
         add_filter('woocommerce_get_price_html', self::priceHtml(...), 20, 2);
         add_action('woocommerce_before_add_to_cart_button', self::form(...));
-        add_filter('woocommerce_add_to_cart_validation', self::validate(...), 20, 3);
+        add_filter('woocommerce_add_to_cart_validation', self::validate(...), 20, 6);
     }
 
     /** A per-item composite shows its lowest price; one in the cart keeps the price its choices set. */
@@ -149,14 +149,15 @@ final class Storefront
     }
 
     /** The composite goes into the cart only when its choices are complete and in stock for that many. */
-    public static function validate(mixed $valid, mixed $productId, mixed $quantity): mixed
+    public static function validate(mixed $valid, mixed $productId, mixed $quantity, mixed $variationId = 0, mixed $variation = [], mixed $data = []): mixed
     {
         $product = is_int($productId) || is_string($productId) ? wc_get_product((int) $productId) : null;
         $composite = $product instanceof WC_Product ? Composites::get($product) : null;
         if ($valid !== true || $composite === null) {
             return $valid;
         }
-        $selection = self::posted($composite);
+        // An order placed again brings its choices along; nobody sent a form then.
+        $selection = is_array($data) && isset($data[MetaKeys::CART_SELECTION]) ? Cart::selection($data) : self::posted($composite);
         foreach ($composite->problems($selection) as [$code, $component]) {
             wc_add_notice(match ($code) {
                 /* translators: %s: slot title */
