@@ -198,10 +198,8 @@ final class Storefront
     public static function posted(Composite $composite): array
     {
         // WooCommerce's add-to-cart handler reads the same request; nonces aren't used on the product form.
-        // phpcs:disable WordPress.Security.NonceVerification
         $ids = $_REQUEST[MetaKeys::FIELD] ?? [];
         $quantities = $_REQUEST[MetaKeys::FIELD_QTY] ?? [];
-        // phpcs:enable
         $ids = is_array($ids) ? $ids : [];
         $quantities = is_array($quantities) ? $quantities : [];
         $selection = [];

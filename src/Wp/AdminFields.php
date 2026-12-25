@@ -67,10 +67,9 @@ final class AdminFields
         if (!$product instanceof WC_Product || $product->get_type() !== 'simple') {
             return;
         }
-        // phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the editor's nonce.
+        // WooCommerce verified the editor's nonce.
         $text = is_string($_POST[self::SLOTS] ?? null) ? sanitize_textarea_field(wp_unslash($_POST[self::SLOTS])) : '';
         $pricing = Pricing::tryFrom(is_string($_POST[self::PRICING] ?? null) ? sanitize_key($_POST[self::PRICING]) : '') ?? Pricing::PerItem;
-        // phpcs:enable
         try {
             $components = ComponentLines::parse($text);
             Composites::apply($product, $components === [] ? null : new Composite($components, $pricing));

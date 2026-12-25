@@ -52,7 +52,11 @@ final class Composites
         return true;
     }
 
-    /** Sets (or with null, removes) the composite on a product and saves it when it changed; returns whether it saved. */
+    /**
+     * Sets (or with null, removes) the composite on a product and saves it when it changed; returns whether it saved.
+     *
+     * @api
+     */
     public static function set(int $productId, ?Composite $composite): bool
     {
         $product = wc_get_product($productId);
