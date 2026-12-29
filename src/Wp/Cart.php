@@ -14,6 +14,7 @@ use WeakMap;
 use WooCompositeProducts\Choice;
 use WooCompositeProducts\Composite;
 use WooCompositeProducts\MetaKeys;
+use WooCompositeProducts\Read;
 
 /**
  * A composite in the cart is its own line plus one line per chosen component. The composite line carries the
@@ -70,7 +71,9 @@ final class Cart
         if (!is_array($data) || $composite === null || isset($data[MetaKeys::CART_PARENT])) {
             return $data;
         }
-        $data[MetaKeys::CART_SELECTION] ??= Composite::selectionToArray(self::valid($composite, Storefront::posted($composite)));
+        if (!isset($data[MetaKeys::CART_SELECTION])) {
+            $data[MetaKeys::CART_SELECTION] = Composite::selectionToArray(self::valid($composite, Storefront::posted($composite)));
+        }
 
         return $data;
     }
@@ -102,8 +105,10 @@ final class Cart
             }
         }
         $contents = $cart->get_cart_contents();
-        if (is_array($contents[$key] ?? null)) {
-            $contents[$key][MetaKeys::CART_CHILDREN] = $children;
+        $added = Read::array($contents[$key] ?? null);
+        if ($added !== []) {
+            $added[MetaKeys::CART_CHILDREN] = $children;
+            $contents[$key] = $added;
             $cart->set_cart_contents($contents);
         }
     }
@@ -115,7 +120,8 @@ final class Cart
             return;
         }
         self::settle($cart);
-        self::$priced ??= self::none();
+        $priced = self::$priced ?? self::none();
+        self::$priced = $priced;
         foreach ($cart->get_cart() as $line) {
             $product = self::product($line);
             if (!is_array($line) || $product === null) {
@@ -130,11 +136,12 @@ final class Cart
                 continue;
             }
             // WooCommerce counts a cart several times: each time from the composite's own price, not from the last result.
-            $own = self::$priced[$product] ?? (string) $product->get_price('edit');
+            $known = $priced[$product] ?? null;
+            $own = $known === null ? (string) $product->get_price('edit') : $known;
             $product->set_price($own);
             $price = Storefront::total($composite, $product, self::selection($line));
             if ($price !== null) {
-                self::$priced[$product] = $own;
+                $priced[$product] = $own;
                 $product->set_price((string) $price);
             }
         }
@@ -173,7 +180,7 @@ final class Cart
      */
     public static function check(): void
     {
-        $lines = self::cart()?->get_cart() ?? [];
+        $lines = Read::rows(self::cart()?->get_cart());
         $parts = [];
         foreach ($lines as $line) {
             $parent = self::text($line, MetaKeys::CART_PARENT);
@@ -185,10 +192,10 @@ final class Cart
         foreach ($lines as $key => $line) {
             $product = self::product($line);
             $composite = $product === null ? null : Composites::get($product);
-            if (!is_array($line) || $product === null || $composite === null || isset($line[MetaKeys::CART_PARENT])) {
+            if ($product === null || $composite === null || isset($line[MetaKeys::CART_PARENT])) {
                 continue;
             }
-            if ($composite->problems(self::selection($line)) !== [] || array_diff_key(self::choices($line), $parts[$key] ?? []) !== []) {
+            if ($composite->problems(self::selection($line)) !== [] || array_diff_key(self::choices($line), $parts[(string) $key] ?? []) !== []) {
                 wc_add_notice(esc_html(sprintf(
                     /* translators: %s: composite product name */
                     __('%s can\'t be ordered as it was put together. Please remove it and choose again.', self::DOMAIN),
@@ -327,7 +334,7 @@ final class Cart
         if (!$cart instanceof WC_Cart) {
             return;
         }
-        foreach ($cart->cart_contents as $key => $line) {
+        foreach (Read::rows($cart->cart_contents) as $key => $line) {
             $parent = self::text($line, MetaKeys::CART_PARENT);
             if ($parent !== null && !isset($cart->cart_contents[$parent])) {
                 unset($cart->cart_contents[$key]);
@@ -337,9 +344,9 @@ final class Cart
 
     public static function fixedQuantity(mixed $html, mixed $key, mixed $line): mixed
     {
-        return is_array($line) && isset($line[MetaKeys::CART_PARENT]) && is_numeric($line['quantity'] ?? null)
-            ? (string) (int) $line['quantity']
-            : $html;
+        $units = is_array($line) && isset($line[MetaKeys::CART_PARENT]) ? Read::scalar($line['quantity'] ?? null) : null;
+
+        return is_numeric($units) ? (string) (int) $units : $html;
     }
 
     /** The same in the block cart. */
@@ -393,17 +400,15 @@ final class Cart
     /** A cart line's product. */
     public static function product(mixed $line): ?WC_Product
     {
-        $product = is_array($line) ? ($line['data'] ?? null) : null;
+        $product = static fn(mixed $value): ?WC_Product => $value instanceof WC_Product ? $value : null;
 
-        return $product instanceof WC_Product ? $product : null;
+        return $product(Read::array($line)['data'] ?? null);
     }
 
     /** What a cart line says under a key, when that is text. */
     private static function text(mixed $line, string $key): ?string
     {
-        $text = is_array($line) ? ($line[$key] ?? null) : null;
-
-        return is_string($text) ? $text : null;
+        return Read::string(Read::array($line)[$key] ?? null);
     }
 
     public static function cart(): ?WC_Cart
@@ -429,9 +434,7 @@ final class Cart
      */
     public static function children(array $line): array
     {
-        $children = $line[MetaKeys::CART_CHILDREN] ?? [];
-
-        return is_array($children) ? array_values(array_filter($children, is_string(...))) : [];
+        return array_values(Read::strings($line[MetaKeys::CART_CHILDREN] ?? null));
     }
 
     /**

@@ -12,6 +12,7 @@ use WC_Product;
 use WooCompositeProducts\ComponentLines;
 use WooCompositeProducts\Composite;
 use WooCompositeProducts\Pricing;
+use WooCompositeProducts\Read;
 
 /**
  * The composite's slots in the product editor, on the General tab (one per line, see ComponentLines), and its
@@ -68,7 +69,7 @@ final class AdminFields
             return;
         }
         // WooCommerce verified the editor's nonce.
-        $text = is_string($_POST[self::SLOTS] ?? null) ? sanitize_textarea_field(wp_unslash($_POST[self::SLOTS])) : '';
+        $text = sanitize_textarea_field(Read::string(wp_unslash($_POST[self::SLOTS] ?? '')) ?? '');
         $pricing = Pricing::tryFrom(is_string($_POST[self::PRICING] ?? null) ? sanitize_key($_POST[self::PRICING]) : '') ?? Pricing::PerItem;
         try {
             $components = ComponentLines::parse($text);

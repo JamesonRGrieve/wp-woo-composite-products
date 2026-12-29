@@ -52,7 +52,7 @@ final class ComponentLines
                 $settings[] = 'default=' . $component->default;
             }
             if ($component->discount > 0) {
-                $settings[] = 'discount=' . $component->discount;
+                $settings[] = 'discount=' . (string) $component->discount;
             }
 
             return implode(' | ', array_filter([$component->key, $component->title, implode(', ', $component->options), implode(' ', $settings)], static fn(string $part): bool => $part !== ''));
@@ -77,7 +77,8 @@ final class ComponentLines
         $max = null;
         $default = null;
         $discount = 0.0;
-        foreach (preg_split('/[\s,]+/', $parts[3] ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: [] as $setting) {
+        $settings = preg_split('/[\s,]+/', $parts[3] ?? '', -1, PREG_SPLIT_NO_EMPTY);
+        foreach ($settings === false ? [] : $settings as $setting) {
             if ($setting === 'optional') {
                 $optional = true;
             } elseif (preg_match('/^qty=(\d+)(?:-(\d+))?$/', $setting, $m) === 1) {

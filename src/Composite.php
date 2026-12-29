@@ -117,7 +117,7 @@ final readonly class Composite
             if ($unit === null) {
                 return null;
             }
-            $price += $unit * $choice->quantity * (100.0 - $component->discount) / 100.0;
+            $price += $unit * (float) $choice->quantity * (100.0 - $component->discount) / 100.0;
         }
 
         return round($price, 6);
@@ -143,7 +143,7 @@ final readonly class Composite
             if ($prices === []) {
                 return null;
             }
-            $price += min($prices) * $component->min * (100.0 - $component->discount) / 100.0;
+            $price += min($prices) * (float) $component->min * (100.0 - $component->discount) / 100.0;
         }
 
         return round($price, 6);
@@ -226,15 +226,14 @@ final readonly class Composite
         }
         try {
             $components = [];
-            foreach ($raw as $value) {
-                $component = Component::fromArray($value);
+            foreach (array_map(Component::fromArray(...), $raw) as $component) {
                 if ($component === null) {
                     return null;
                 }
                 $components[] = $component;
             }
 
-            return new self($components, Pricing::tryFrom(is_string($data['pricing'] ?? null) ? $data['pricing'] : '') ?? Pricing::PerItem);
+            return new self($components, Pricing::tryFrom(Read::string($data['pricing'] ?? null) ?? '') ?? Pricing::PerItem);
         } catch (InvalidArgumentException) {
             return null;
         }
@@ -255,9 +254,11 @@ final readonly class Composite
     public static function selectionFromArray(mixed $value): array
     {
         $selection = [];
-        foreach (is_array($value) ? $value : [] as $key => $pair) {
-            if (is_string($key) && is_array($pair) && is_int($pair[0] ?? null) && is_int($pair[1] ?? null) && $pair[1] > 0) {
-                $selection[$key] = new Choice($pair[0], $pair[1]);
+        foreach (Read::rows($value) as $key => $pair) {
+            $product = Read::whole($pair[0] ?? null);
+            $quantity = Read::whole($pair[1] ?? null) ?? 0;
+            if (is_string($key) && $product !== null && $quantity > 0) {
+                $selection[$key] = new Choice($product, $quantity);
             }
         }
 

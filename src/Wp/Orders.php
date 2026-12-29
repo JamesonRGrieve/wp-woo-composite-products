@@ -9,6 +9,7 @@ namespace WooCompositeProducts\Wp;
 use WC_Order_Item_Product;
 use WooCompositeProducts\Composite;
 use WooCompositeProducts\MetaKeys;
+use WooCompositeProducts\Read;
 
 /**
  * A composite's order lines: the composite line keeps its choices (as JSON), and each component line keeps its
@@ -30,8 +31,8 @@ final class Orders
         if (!$item instanceof WC_Order_Item_Product || !is_string($key) || !is_array($line)) {
             return;
         }
-        $parent = $line[MetaKeys::CART_PARENT] ?? null;
-        if (is_string($parent)) {
+        $parent = Read::string($line[MetaKeys::CART_PARENT] ?? null);
+        if ($parent !== null) {
             $item->add_meta_data(MetaKeys::ORDER_GROUP, $parent, true);
             $cart = Cart::cart();
             $product = $cart === null ? null : Cart::product($cart->get_cart_item($parent));

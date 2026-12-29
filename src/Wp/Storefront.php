@@ -38,7 +38,10 @@ final class Storefront
     /** A per-item composite shows its lowest price; one in the cart keeps the price its choices set. */
     public static function price(mixed $price, mixed $product): mixed
     {
-        $composite = $product instanceof WC_Product && !Cart::owns($product) ? Composites::get($product) : null;
+        if (!$product instanceof WC_Product) {
+            return $price;
+        }
+        $composite = Cart::owns($product) ? null : Composites::get($product);
         if ($composite === null || $composite->pricing !== Pricing::PerItem || self::$pricing) {
             return $price;
         }
@@ -64,7 +67,10 @@ final class Storefront
 
     public static function purchasable(mixed $purchasable, mixed $product): mixed
     {
-        $composite = $product instanceof WC_Product ? Composites::get($product) : null;
+        if (!$product instanceof WC_Product) {
+            return $purchasable;
+        }
+        $composite = Composites::get($product);
         if ($composite === null || $composite->pricing !== Pricing::PerItem) {
             return $purchasable;
         }
@@ -220,7 +226,7 @@ final class Storefront
     {
         $label = wp_strip_all_tags($product->get_name());
         if ($composite->pricing === Pricing::PerItem && $price !== null) {
-            $label .= ' (+' . html_entity_decode(wp_strip_all_tags(wc_price($price * $component->min * (100.0 - $component->discount) / 100.0))) . ')';
+            $label .= ' (+' . html_entity_decode(wp_strip_all_tags(wc_price($price * (float) $component->min * (100.0 - $component->discount) / 100.0))) . ')';
         }
 
         return $out ? $label . ' — ' . __('out of stock', self::DOMAIN) : $label;

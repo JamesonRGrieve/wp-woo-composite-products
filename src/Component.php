@@ -86,6 +86,6 @@ final readonly class Component
             return null;
         }
 
-        return new self($key, $title, array_values(array_filter($options, is_int(...))), ($value['optional'] ?? false) === true, $min, $max, $default, (float) $discount);
+        return new self($key, $title, array_values(Read::ints($options)), ($value['optional'] ?? false) === true, $min, $max, $default, (float) $discount);
     }
 }
